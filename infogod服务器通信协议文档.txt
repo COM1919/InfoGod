@@ -1,0 +1,105 @@
+Infogod 使用说明（无 Redis，依赖已精简）
+
+一、准备环境
+1. 进入项目目录：E:\code\infogod
+2. Python 建议使用 3.10+（你当前 3.14 也可以）
+3. 建议使用虚拟环境（避免污染系统 Python）
+
+二、安装依赖（Windows PowerShell）
+1. 创建虚拟环境（如已存在可跳过）
+   python -m venv .venv
+2. 激活虚拟环境
+   .\.venv\Scripts\Activate.ps1
+3. 安装依赖
+   pip install -r requirements.txt
+
+三、必须配置（账号密码固定为 admin/admin）
+说明：已移除 dotenv，不会自动读取 .env；请用系统环境变量或面板注入环境变量。
+
+在 PowerShell 中设置（当前窗口有效）：
+1. 管理后台账号与密码
+   $env:ADMIN_USERNAME="admin"
+   $env:ADMIN_PASSWORD="admin"
+
+2. 必须设置的安全项（生产必须设置，开发可先不改）
+   $env:SECRET_KEY="admin"
+
+3. 爱发电订单校验（使用 CDK 验证时必须配置，否则 CDK 验证会失败）
+   $env:AFDIAN_USER_ID="你的用户ID"
+   $env:AFDIAN_TOKEN="你的Token"
+
+4. 数据库（不设置则默认 SQLite，本机文件数据库）
+   DATABASE_URL 不设置时使用 sqlite:///gc.db
+   若要自定义可设置：
+   $env:DATABASE_URL="sqlite:///gc.db"
+
+四、启动方式（推荐用 waitress，稳定）
+启动前确认：当前目录为 E:\code\infogod，且虚拟环境已激活。
+
+方式A：推荐启动（waitress，适合 Windows/生产）
+1. 启动（监听 8000 端口）
+   waitress-serve --listen=0.0.0.0:8000 wsgi:app
+
+方式B：开发启动（Flask 自带 server）
+1. 启动（监听 8000 端口）
+   flask --app wsgi:app run --host 0.0.0.0 --port 8000
+
+五、访问入口
+1. 管理后台
+   地址：http://127.0.0.1:8000/admin
+   账号：admin
+   密码：admin
+   说明：浏览器会弹出 BasicAuth 登录框，输入以上账号密码即可进入后台。
+
+2. 对外接口（给客户端调用）
+   接口：POST /oa/verify
+   地址：http://127.0.0.1:8000/oa/verify
+   传参方式：支持两种
+   - 表单字段（form）
+   - 纯文本请求体：每行一个字段，格式为 key: value
+
+   关键字段说明：
+   - ts：客户端时间戳（秒）。服务端会按 TIMESTAMP_WINDOW_SECONDS 校验时间漂移，默认允许 6 秒。
+   - hwid：机器码（用于标识客户端与限流）
+   - cdk 或 token：二选一
+     * cdk：首次验证用 CDK
+     * token：后续验证用 token
+   - order_id：当使用 cdk 时需要，用于爱发电订单校验
+
+   返回格式：
+   - 返回为 text/plain（每行 key: value）
+   - 成功时包含 status=success 且 result=TRUE
+   - 使用 cdk 首次成功会返回 token（用于后续验证）
+
+六、常见问题排查
+1. 启动时报错：ADMIN_PASSWORD is required
+   处理：确保已设置 ADMIN_PASSWORD，且不是空字符串。
+   PowerShell：$env:ADMIN_PASSWORD="admin"
+
+2. 启动时报错：以一种访问权限不允许的方式做了一个访问套接字的尝试
+   原因：端口被占用（常见是 8000 已有进程在监听）。
+   处理方案：
+   - 换端口启动：
+     waitress-serve --listen=0.0.0.0:18000 wsgi:app
+     或
+     flask --app wsgi:app run --host 0.0.0.0 --port 18000
+   - 或释放 8000 端口：
+     查询占用进程：
+       Get-NetTCPConnection -LocalPort 8000 | Select-Object -First 1 LocalAddress,LocalPort,State,OwningProcess
+     查看进程名：
+       Get-Process -Id (Get-NetTCPConnection -LocalPort 8000).OwningProcess
+     结束进程（确认可结束再执行）：
+       Stop-Process -Id <PID> -Force
+
+3. 使用 CDK 验证一直失败（order invalid / 爱发电凭据未配置）
+   原因：未配置 AFDIAN_USER_ID / AFDIAN_TOKEN，或订单号不符合最近 3 天已支付订单的条件。
+   处理：正确设置 AFDIAN_USER_ID 与 AFDIAN_TOKEN，并确保订单号有效。
+
+4. 日志在哪里看
+   - 控制台会输出日志
+   - 文件日志：E:\code\infogod\logs\server.log
+
+七、默认行为说明
+1. 默认数据库：sqlite:///gc.db（会在 instance 目录下生成实际文件）
+2. 自动建表：AUTO_CREATE_DB 默认开启（1），启动时自动创建表
+3. Redis：已完全移除，不需要安装与配置

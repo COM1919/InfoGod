@@ -1,0 +1,10 @@
+.git/
+.gradle/
+.idea/
+.trea/
+.vscode/
+build/
+GuardLite-example/
+Jar-Obfuscator V2/
+JarToDLL/
+InfoGod-Loader/

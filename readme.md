@@ -1,10 +1,6 @@
 # InfoGod
 A Minecraft mod for getting game information, This mod using network(UDP) that you can get information.
-
 懒得翻译了.....
-
----
-
 # InfoGod Mod 通信协议文档（教程由AI根据代码辅助生成）
 
 InfoGod 是一个 Minecraft Forge Mod，提供 UDP 服务器接口（端口 41919），允许外部程序通过简单的文本协议获取游戏数据。支持实时监听游戏状态变化和事件推送。
